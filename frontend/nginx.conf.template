@@ -1,0 +1,30 @@
+server {
+    listen 8080;
+    server_tokens off;
+    root /usr/share/nginx/html;
+    client_max_body_size 32k;
+
+    # /api/... is forwarded with the prefix removed, so /api/v1/runs reaches the API as /v1/runs.
+    location /api/ {
+        proxy_pass ${BACKEND_UPSTREAM}/;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+    }
+
+    # Swagger UI requests the spec from the absolute path.
+    location = /openapi.json {
+        proxy_pass ${BACKEND_UPSTREAM}/openapi.json;
+        proxy_set_header Host $proxy_host;
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    location / {
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; connect-src 'self'" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

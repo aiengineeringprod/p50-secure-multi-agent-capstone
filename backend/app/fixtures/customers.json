@@ -1,0 +1,5 @@
+[
+  {"tenant_id": "learning-lab", "customer_id": "C-100", "name": "Ada Lovelace", "email": "ada@acme.example", "plan": "enterprise"},
+  {"tenant_id": "learning-lab", "customer_id": "C-200", "name": "Grace Hopper", "email": "grace@customer.example", "plan": "membership"},
+  {"tenant_id": "partner-tenant", "customer_id": "P-900", "name": "Partner Co Ops", "email": "ops@partner.example", "plan": "partner"}
+]
