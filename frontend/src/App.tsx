@@ -7,10 +7,12 @@ import ApiExplorer from "./ApiExplorer";
 import FlowLab from "./FlowLab";
 import Knowledge from "./Knowledge";
 import Quiz from "./Quiz";
+import BookLink from "./BookLink";
+import { QrCode } from "lucide-react";
 import { ApprovalsPage, RunHistoryPage } from "./Queues";
 import type { Approval, Run, Session } from "./types";
 
-const knowledgePages = ["About this Project", "Code Explained", "Tools & Frameworks", "Term Glossary"];
+const knowledgePages = ["About this Project", "From the Book", "Code Explained", "Tools & Frameworks", "Term Glossary"];
 
 export default function App() {
   const [page, setPage] = useState("Flow Lab");
@@ -77,7 +79,7 @@ export default function App() {
         <span className="nav-label">WORKSPACE</span>
         {nav("Flow Lab", FlaskConical)}{nav("Approvals", ListChecks, pendingCount)}{nav("Run History", Activity)}
         <span className="nav-label knowledge-label"><BookOpen size={13} /> KNOWLEDGE BASE</span>
-        {knowledgePages.map((label, index) => nav(label, [Info, Code2, BookOpen, Layers][index]))}
+        {knowledgePages.map((label, index) => nav(label, [Info, QrCode, Code2, BookOpen, Layers][index]))}
         {nav("API Explorer", Braces)}
       </nav>
       <div className="sidebar-bottom">
@@ -103,6 +105,7 @@ export default function App() {
         {page === "Run History" && session && <RunHistoryPage apiKey={apiKey} onOpenRun={openRun} onError={onError} />}
         {knowledgePages.includes(page) && <Knowledge page={page} apiKey={apiKey} module={module} setModule={setModule} onError={onError} />}
         {page === "API Explorer" && <ApiExplorer onError={onError} />}
+        {page === "From the Book" && <BookLink />}
         {page === "Check My Understanding" && <Quiz />}
       </main>
     </div>
