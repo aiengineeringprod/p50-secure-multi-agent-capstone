@@ -1,7 +1,7 @@
 targetScope = 'resourceGroup'
 
 param location string = resourceGroup().location
-param prefix string = 'p01-agent'
+param prefix string = 'p50-capstone'
 @description('Existing VNet-integrated Container Apps environment with database connectivity')
 param managedEnvironmentId string
 @description('Existing registry in this resource group')
@@ -9,13 +9,21 @@ param registryName string
 param apiImage string
 param uiImage string
 @secure()
-@description('postgresql+asyncpg URL with ssl=require and URL-encoded credentials')
+@description('RLS-bound p50_app connection URL with ssl=require and URL-encoded credentials')
 param databaseUrl string
+@secure()
+@description('Schema-owner connection URL for startup DDL only; ssl=require')
+param schemaDatabaseUrl string
+@secure()
+@description('Password for p50_app, matching databaseUrl; provisioned by the schema owner')
+param appDbPassword string
 @secure()
 @description('JSON mapping random API keys to tenant_id, caller_id and role')
 param authKeys string
 param openAiAccountName string
-param openAiDeployment string
+param openAiChatDeployment string
+@description('A text-embedding-3 deployment supporting dimensions=256')
+param openAiEmbeddingDeployment string
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: '${prefix}-identity'
@@ -64,7 +72,12 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       activeRevisionsMode: 'Single'
       ingress: { external: false, targetPort: 8000, transport: 'http', allowInsecure: false }
       registries: [{ server: registry.properties.loginServer, identity: identity.id }]
-      secrets: [{ name: 'database-url', value: databaseUrl }, { name: 'auth-keys', value: authKeys }]
+      secrets: [
+        { name: 'database-url', value: databaseUrl }
+        { name: 'schema-database-url', value: schemaDatabaseUrl }
+        { name: 'app-db-password', value: appDbPassword }
+        { name: 'auth-keys', value: authKeys }
+      ]
     }
     template: {
       scale: { minReplicas: 1, maxReplicas: 1 }
@@ -75,12 +88,17 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           resources: { cpu: json('0.5'), memory: '1Gi' }
           env: [
             { name: 'DATABASE_URL', secretRef: 'database-url' }
+            { name: 'SCHEMA_DATABASE_URL', secretRef: 'schema-database-url' }
+            { name: 'APP_DB_PASSWORD', secretRef: 'app-db-password' }
             { name: 'AUTH_KEYS', secretRef: 'auth-keys' }
             { name: 'MODEL_PROVIDER', value: 'azure' }
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'AZURE_OPENAI_ENDPOINT', value: openAi.properties.endpoint }
-            { name: 'AZURE_OPENAI_DEPLOYMENT', value: openAiDeployment }
+            { name: 'AZURE_OPENAI_CHAT_DEPLOYMENT', value: openAiChatDeployment }
+            { name: 'AZURE_OPENAI_EMBEDDING_DEPLOYMENT', value: openAiEmbeddingDeployment }
             { name: 'AZURE_OPENAI_API_VERSION', value: '2024-10-21' }
+            { name: 'ENABLE_FAULT_INJECTION', value: 'false' }
+            { name: 'PLANNER_TRUST_RETRIEVED', value: 'false' }
           ]
           probes: [
             { type: 'Liveness', httpGet: { path: '/health/live', port: 8000 }, initialDelaySeconds: 10 }

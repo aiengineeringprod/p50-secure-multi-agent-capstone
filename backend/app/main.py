@@ -72,27 +72,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     sessions = make_sessionmaker(engine)
     store = Store(sessions)
     provider = build_provider(settings)
-    if os.environ.get("P50_SKIP_SCHEMA") != "1":
-        # Schema DDL runs as the owner role (SCHEMA_DATABASE_URL). The API itself runs as the RLS-bound app role.
-        schema_engine = make_engine(settings.schema_database_url or settings.database_url)
-        try:
-            await apply_schema(schema_engine)
-            if settings.app_db_password:
-                await set_app_role_login(schema_engine, settings.app_db_password)
-        finally:
-            await schema_engine.dispose()
-        counts = await ingest_corpus(settings.corpus_dir, store, provider)
-        logger.info("ingestion %s", counts)
-    platform: Platform = build_platform(settings, store, AuditLog(sessions), provider)
-    app.state.platform = platform
-    app.state.engine = engine
-    app.state.runs = RunService(platform)
-    app.state.approvals = ApprovalService(platform, app.state.runs)
-    app.state.retrieval = RetrievalService(platform)
     try:
+        if os.environ.get("P50_SKIP_SCHEMA") != "1":
+            # Only schema bootstrap uses the owner credential; runtime queries use the RLS-bound role.
+            schema_engine = make_engine(settings.schema_database_url or settings.database_url)
+            try:
+                await apply_schema(schema_engine)
+                if settings.app_db_password:
+                    await set_app_role_login(schema_engine, settings.app_db_password)
+            finally:
+                await schema_engine.dispose()
+            counts = await ingest_corpus(settings.corpus_dir, store, provider)
+            logger.info("ingestion %s", counts)
+        platform: Platform = build_platform(settings, store, AuditLog(sessions), provider)
+        app.state.platform = platform
+        app.state.engine = engine
+        app.state.runs = RunService(platform)
+        app.state.approvals = ApprovalService(platform, app.state.runs)
+        app.state.retrieval = RetrievalService(platform)
         yield
     finally:
-        await engine.dispose()
+        try:
+            await provider.aclose()
+        finally:
+            await engine.dispose()
 
 
 app = FastAPI(

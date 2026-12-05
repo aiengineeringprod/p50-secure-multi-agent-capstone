@@ -12,9 +12,9 @@ import re
 from typing import Any
 
 from ..security.untrusted import strip_flagged_lines
-from .base import DraftProposal, PlanProposal
+from .base import EMBEDDING_DIMENSIONS, DraftProposal, PlanProposal
 
-DIMS = 256
+DIMS = EMBEDDING_DIMENSIONS
 TOKEN = re.compile(r"[a-z0-9]+")
 EMAIL = re.compile(r"\b[\w.+-]+@[\w.-]+\.\w+\b")
 CUSTOMER = re.compile(r"\bC-\d{3,}\b")
@@ -39,6 +39,9 @@ def approx_tokens(text: str) -> int:
 
 class FixtureProvider:
     name = "fixture"
+
+    async def aclose(self) -> None:
+        pass
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         return [hash_embedding(text) for text in texts]

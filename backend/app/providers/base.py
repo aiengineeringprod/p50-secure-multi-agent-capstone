@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+EMBEDDING_DIMENSIONS = 256
+
 
 @dataclass
 class PlanProposal:
@@ -28,6 +30,8 @@ class ModelProvider(Protocol):
     async def plan(self, task: str, hits: list[dict[str, Any]], trust_retrieved: bool) -> PlanProposal: ...
 
     async def draft(self, task: str, hits: list[dict[str, Any]], strip_flagged: bool) -> DraftProposal: ...
+
+    async def aclose(self) -> None: ...
 
 
 class ProviderUnavailable(Exception):

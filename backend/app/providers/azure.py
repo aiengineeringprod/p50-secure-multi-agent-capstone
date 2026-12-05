@@ -1,6 +1,6 @@
 """Azure OpenAI adapter. Written against the public REST API. NOT verified against a live endpoint in this workspace.
 
-Authentication uses AZURE_OPENAI_API_KEY for local development. The Bicep template wires managed identity for cloud.
+Authentication uses an optional local API key, or DefaultAzureCredential (managed identity in Azure).
 """
 
 from __future__ import annotations
@@ -9,8 +9,10 @@ import json
 from typing import Any
 
 import httpx
+from azure.core.exceptions import AzureError
+from azure.identity.aio import DefaultAzureCredential
 
-from .base import DraftProposal, PlanProposal, ProviderUnavailable
+from .base import EMBEDDING_DIMENSIONS, DraftProposal, PlanProposal, ProviderUnavailable
 
 
 class AzureProvider:
@@ -27,27 +29,40 @@ class AzureProvider:
         timeout_seconds: float = 8.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ):
-        if not (endpoint and api_key):
-            raise ProviderUnavailable("Azure OpenAI is not configured")
+        if not (endpoint and chat_deployment and embedding_deployment):
+            raise ProviderUnavailable("Azure OpenAI requires an endpoint and chat/embedding deployments")
         self.endpoint = endpoint.rstrip("/")
         self.chat_deployment = chat_deployment
         self.embedding_deployment = embedding_deployment
         self.api_version = api_version
-        self.headers = {"api-key": api_key, "Content-Type": "application/json"}
+        self.headers = {"Content-Type": "application/json"}
+        self.credential = None if api_key else DefaultAzureCredential()
+        if api_key:
+            self.headers["api-key"] = api_key
         self.client = httpx.AsyncClient(timeout=timeout_seconds, transport=transport)
 
     async def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         url = f"{self.endpoint}/openai/deployments/{path}?api-version={self.api_version}"
         try:
-            response = await self.client.post(url, headers=self.headers, json=body)
+            headers = dict(self.headers)
+            if self.credential is not None:
+                token = await self.credential.get_token("https://cognitiveservices.azure.com/.default")
+                headers["Authorization"] = f"Bearer {token.token}"
+            response = await self.client.post(url, headers=headers, json=body)
             response.raise_for_status()
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, AzureError) as exc:
             raise ProviderUnavailable("Azure OpenAI request failed") from exc
         return response.json()
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
-        data = await self._post(f"{self.embedding_deployment}/embeddings", {"input": texts})
-        return [item["embedding"] for item in sorted(data["data"], key=lambda item: item["index"])]
+        data = await self._post(
+            f"{self.embedding_deployment}/embeddings",
+            {"input": texts, "dimensions": EMBEDDING_DIMENSIONS},
+        )
+        vectors = [item["embedding"] for item in sorted(data["data"], key=lambda item: item["index"])]
+        if len(vectors) != len(texts) or any(len(vector) != EMBEDDING_DIMENSIONS for vector in vectors):
+            raise ProviderUnavailable("Azure OpenAI returned incompatible embedding dimensions")
+        return vectors
 
     async def _chat(self, system: str, user: str) -> tuple[dict[str, Any], int]:
         data = await self._post(
@@ -82,4 +97,8 @@ class AzureProvider:
         return DraftProposal(text=text, tokens=tokens)
 
     async def aclose(self) -> None:
-        await self.client.aclose()
+        try:
+            await self.client.aclose()
+        finally:
+            if self.credential is not None:
+                await self.credential.close()

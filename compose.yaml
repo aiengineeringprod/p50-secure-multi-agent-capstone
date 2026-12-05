@@ -18,7 +18,9 @@ services:
       retries: 20
     restart: unless-stopped
   api:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     ports:
       - "127.0.0.1:8250:8000"
     environment:
@@ -56,11 +58,14 @@ services:
     restart: unless-stopped
   tests:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
       target: test
     profiles: [test]
     environment:
       TEST_DATABASE_URL: postgresql+asyncpg://p50:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@test-db:5432/p50_test
+      TEST_APP_DATABASE_URL: postgresql+asyncpg://p50_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@test-db:5432/p50_test
+      TEST_APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
       AUTH_KEYS: '{}'
     depends_on:
       test-db:

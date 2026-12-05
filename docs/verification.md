@@ -1,6 +1,27 @@
 # Verification
 
-## Environment and what was run
+## Release-readiness campaign
+
+New checks are tracked in the [portfolio registry](../../project-status.json)
+with source fingerprints, timestamps and evidence references. They do not
+retroactively change the historical environment or test counts below.
+
+P50's Azure template now uses its own prefix, separate chat/embedding deployments,
+and separate application/schema database credentials. The Azure adapter supports
+managed identity as well as a local API key and requests 256 embedding dimensions.
+New provider tests use mocked credentials and HTTP only; they do not prove live
+Azure connectivity. Container checks use Python 3.11 and PostgreSQL 16.
+
+Fresh fixture-mode results: **124 backend tests**, frontend tests, production
+image builds, service readiness, public OpenAPI/Swagger and **5 browser scenarios**
+passed through Compose. Backend Ruff lint and formatting checks also passed in
+the rebuilt test image. Bicep 0.49.2 compiled the corrected template; compiled
+environment/secret mappings were checked separately. See the
+[container campaign](../../../quality/release-checks/20261204T142039Z/results.json)
+and [template evidence](../../../quality/release-checks/p50-azure-template.json).
+No live Azure call or deployment was performed.
+
+## Historical authoring environment and results
 | Item | Result |
 |---|---|
 | Docker | `docker info` did not respond (exit 1). Docker was **not** restarted. `docker compose config` and `up --build` were **not run**. |
@@ -77,6 +98,8 @@ application tenant filter on purpose.
 - The Docker image builds and the compose `tests` profile were not executed.
 - No load test or latency benchmark was run. The `p50_run_seconds` histogram exists but no p50/p95/p99 figures are claimed.
 - Azure OpenAI chat and embeddings were not called. Fixture mode is deterministic and is not model inference.
-- Row-level security is enabled and tested against native PostgreSQL. It is **not yet** the Compose path: `compose.yaml` still connects the API as the owner, and Compose was not run, so that split is unverified.
+- The original RLS evidence used native PostgreSQL. The current Compose configuration
+  has since been corrected to separate `p50_app` runtime access from schema-owner
+  access; consult the campaign evidence for fresh container verification.
 - Foreign keys bypass RLS. The cross-tenant reference case is documented in `architecture.md` and is not covered by a test.
 - Azure PostgreSQL Flexible Server was not used. RLS behaviour there is unverified.
