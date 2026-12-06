@@ -1,5 +1,15 @@
 # Verification
 
+## Committed-checkout reproduction (2026-12-06)
+
+A [fresh local committed clone](../../../quality/clean-checkout-checks/20261206T073952Z-efda9f/p50/results.json)
+passed **124 backend, 18 frontend and 5 browser tests**, with zero skips.
+Its source matched the recorded release fingerprint; frontend dependencies were
+installed from the lockfile without copying local `.env` or dependency directories.
+The checkout remained clean after fixture CI. Owned Compose resources and the
+temporary checkout were removed. This does not establish remote fetching,
+hosted Actions, cold-cache rebuilds or live Azure/identity integration.
+
 ## Release-readiness campaign
 
 New checks are tracked in the [portfolio registry](../../project-status.json)
